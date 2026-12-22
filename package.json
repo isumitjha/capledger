@@ -1,6 +1,6 @@
 {
     "name": "capledger",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "description": "Keep your startup's cap table, grants and vesting on your own server, with every number traceable to the transaction that produced it",
     "license": "AGPL-3.0-only",
