@@ -707,6 +707,13 @@ export const OPERATIONS = [
                 DEC,
             ),
             q(
+                "poolIncrease",
+                "integer",
+                "Pool increase",
+                "New pool shares, as the term sheet gives them (instead of a pool target)",
+                { min: 0, max: 1_000_000_000_000 },
+            ),
+            q(
                 "poolTiming",
                 "string",
                 "Pool top-up",

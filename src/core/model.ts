@@ -41,8 +41,9 @@ import type { ConvertibleSecurity, LedgerState } from "./ledger.ts";
 //     gives the lowest conversion price at this round; whether the holder elected it is for you
 //     to confirm.
 // - Pool top-up: enough new pool shares that the available pool is the target percentage of the
-//   post-money fully diluted shares. "before" puts them in the pre-money (existing holders
-//   carry the dilution); "after" adds them after the new money (everyone shares it).
+//   post-money fully diluted shares, or the number of new pool shares the term sheet gives.
+//   "before" puts them in the pre-money (existing holders carry the dilution); "after" adds them
+//   after the new money (everyone shares it).
 // - The price per share comes from solving the equations exactly with fractions, then rounding
 //   down to `priceDecimals` places. Every share count is rounded down to a whole share, and the
 //   percentages are rounded down to four places with the remainder shown.
@@ -306,6 +307,8 @@ export interface RoundInput {
     newMoney: Ratio;
     /** Target available pool after the round, as a fraction (0.1 for 10%), or null for none. */
     poolTarget: Ratio | null;
+    /** New pool shares as the term sheet gives them, instead of a target; null for none. */
+    poolIncrease: number | null;
     poolTiming: "before" | "after";
     pool: string | null;
     intoClass: string | null;
@@ -320,20 +323,25 @@ interface Solution {
     p: Ratio;
 }
 
-/** Solves the round's equations for one choice of cap or discount per convertible. */
+/**
+ * Solves the round's equations for one choice of cap or discount per convertible. The pool
+ * top-up is g x X - h for pre-money shares X: from a target, or a fixed number of shares.
+ */
 function solve(
     e: Ratio,
     a0: Ratio,
     v: Ratio,
     m: Ratio,
     t: Ratio | null,
+    fixed: Ratio | null,
     before: boolean,
     ts: Term[],
     noPool: boolean,
 ): Solution {
     let g = ZERO;
     let h = ZERO;
-    if (t !== null && !noPool) {
+    if (fixed !== null) h = ZERO.sub(fixed);
+    else if (t !== null && !noPool) {
         const grow = t.mul(v.add(m)).div(v);
         if (before) {
             g = grow;
@@ -412,6 +420,9 @@ export function modelRound(s: LedgerState, names: Map<number, string>, i: RoundI
     if (i.newMoney.sign < 0) throw new ModelError("new money can't be negative");
     if (i.poolTarget !== null && (i.poolTarget.sign < 0 || i.poolTarget.cmp(ONE) >= 0))
         throw new ModelError("pool target must be from 0 to under 100 percent");
+    if (i.poolTarget !== null && i.poolIncrease !== null)
+        throw new ModelError("give a pool target or a pool increase, not both");
+    const topping = i.poolTarget !== null || i.poolIncrease !== null;
     const table = capTable(s, i.asOf, names);
     const money = (r: Ratio | string) => formatMoney(r, i.currency);
     const e = int(table.totals.fullyDiluted);
@@ -420,10 +431,10 @@ export function modelRound(s: LedgerState, names: Map<number, string>, i: RoundI
     if (table.totals.fullyDiluted === 0)
         throw new ModelError("the cap table is empty on this date");
     let poolKey = i.pool;
-    if (i.poolTarget !== null && poolKey === null) {
+    if (topping && poolKey === null) {
         if (table.pools.length === 0)
             throw new ModelError(
-                "there is no option pool to top up: create one, or leave out the pool target",
+                "there is no option pool to top up: create one, or leave out the pool target and increase",
             );
         if (table.pools.length > 1) throw new ModelError("choose the option pool to top up (pool)");
         poolKey = (table.pools[0] as { key: string }).key;
@@ -438,14 +449,15 @@ export function modelRound(s: LedgerState, names: Map<number, string>, i: RoundI
     const v = i.preMoney;
     const m = i.newMoney;
     const before = i.poolTiming === "before";
+    const fixed = i.poolIncrease === null ? null : int(i.poolIncrease);
 
     let noPool = false;
     const settle = () => {
-        let sol = solve(e, a0, v, m, i.poolTarget, before, ts, noPool);
+        let sol = solve(e, a0, v, m, i.poolTarget, fixed, before, ts, noPool);
         for (let round = 0; ; round++) {
             if (sol.p.sign < 0 && !noPool) {
                 noPool = true;
-                sol = solve(e, a0, v, m, i.poolTarget, before, ts, noPool);
+                sol = solve(e, a0, v, m, i.poolTarget, fixed, before, ts, noPool);
                 continue;
             }
             const price = v.div(sol.x);
@@ -463,7 +475,7 @@ export function modelRound(s: LedgerState, names: Map<number, string>, i: RoundI
             if (!changed) return sol;
             if (round > 2 * ts.length + 2)
                 throw new ModelError("the conversion terms did not settle");
-            sol = solve(e, a0, v, m, i.poolTarget, before, ts, noPool);
+            sol = solve(e, a0, v, m, i.poolTarget, fixed, before, ts, noPool);
         }
     };
     let sol = settle();
@@ -483,7 +495,11 @@ export function modelRound(s: LedgerState, names: Map<number, string>, i: RoundI
         `Existing fully diluted shares on ${i.asOf}: ${shares(table.totals.fullyDiluted)}, of which ${shares(a0Count)} are available in option pools.`,
     );
     const poolTopUp = sol.p.sign > 0 ? wholeShares(sol.p, "the pool top-up") : 0;
-    if (i.poolTarget !== null) {
+    if (i.poolIncrease !== null)
+        steps.push(
+            `Pool top-up ${before ? "before" : "after"} the round, as entered: ${shares(poolTopUp)} new pool shares.`,
+        );
+    else if (i.poolTarget !== null) {
         steps.push(
             noPool
                 ? `Pool target ${formatPct(i.poolTarget.mul(int(PCT_UNITS)).floor())} of post-money: the pool already meets it, so no top-up.`
