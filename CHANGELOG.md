@@ -8,6 +8,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 - The round modeller takes the option pool increase as a number of shares (`poolIncrease`, `--pool-increase`), as term sheets often give it, instead of a target percentage. Examples 1 and 2 from Appendix II of YC's post-money SAFE user guide are test fixtures, with the guide's own rounding of prices shown where it differs.
 
+### Fixed
+
+- The cap table CSV export lists outstanding SAFEs and convertible notes with their terms (and a note's interest to date), as the cap table page and the printable cap table do. They were missing from the file.
+
 ## [0.1.0]
 
 ### Added

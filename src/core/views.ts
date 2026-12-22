@@ -292,6 +292,36 @@ export function exportCapTable(ctx: Ctx, _v: Viewer, p: P) {
         t.totals.fullyDiluted,
         t.totals.fullyDiluted ? "100.0000%" : "",
     ]);
+    if (t.convertibles.length > 0) {
+        csv += csvLine([]);
+        csv += csvLine(["SAFEs and convertible notes (not in the counts above)"]);
+        csv += csvLine([
+            "ID",
+            "Holder",
+            "Issued",
+            "Amount",
+            "Interest to date",
+            "Cap",
+            "Discount %",
+            "Terms",
+        ]);
+        for (const cv of t.convertibles) {
+            const terms =
+                cv.instrument === "safe"
+                    ? `${cv.postMoney ? "post-money" : "pre-money"} SAFE`
+                    : `note, ${cv.interestRate ?? "0"}% a year${cv.maturity ? `, matures ${cv.maturity}` : ""}`;
+            csv += csvLine([
+                cv.security,
+                cv.name,
+                cv.issued,
+                cv.principal,
+                cv.instrument === "note" ? cv.accruedInterest : "",
+                cv.cap ?? "",
+                cv.discount ?? "",
+                `${terms}${cv.mfn ? ", MFN" : ""}`,
+            ]);
+        }
+    }
     const head = ledgerHead(ctx);
     csv += csvLine([
         `Ledger: ${head.transactions} transactions; newest hash ${head.head ?? "none"}`,
