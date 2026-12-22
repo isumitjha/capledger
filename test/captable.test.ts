@@ -185,6 +185,53 @@ describe("cap table", () => {
         expect(detail.securities[0].outstanding).toBe(4_000_000);
     });
 
+    it("exports outstanding SAFEs and notes with the cap table, as the page lists them", async () => {
+        const w = world();
+        const { vc } = await seed(w);
+        await w.ok("issueConvertible", {
+            date: "2024-01-01",
+            holder: vc,
+            instrument: "note",
+            principal: "100000",
+            interestRate: "6",
+            cap: "4000000",
+            mfn: true,
+            maturity: "2026-01-01",
+        });
+        await w.ok("issueConvertible", {
+            date: "2024-04-01",
+            holder: vc,
+            instrument: "safe",
+            principal: "50000",
+            postMoney: false,
+        });
+        await w.ok("authorizeShares", {
+            class: "common",
+            date: "2024-06-01",
+            authorized: 11_000_000,
+        });
+        await w.ok("convertConvertible", {
+            security: "SAFE-2",
+            date: "2024-06-01",
+            class: "common",
+            quantity: 50_000,
+            pricePerShare: "1",
+        });
+        const lines = (await w.ok("exportCapTable", { asOf: "2025-01-01" })).csv.split("\r\n");
+        const at = lines.indexOf("SAFEs and convertible notes (not in the counts above)");
+        expect(lines[at - 1]).toBe("");
+        // 366 days of 6% on 100,000 to 2025-01-01: 6,016.43. SAFE-2 converted, so it is left out.
+        expect(lines.slice(at + 1, at + 4)).toEqual([
+            "ID,Holder,Issued,Amount,Interest to date,Cap,Discount %,Terms",
+            'NOTE-1,Seed Fund LP,2024-01-01,100000,6016.43,4000000,,"note, 6% a year, matures 2026-01-01, MFN"',
+            "SAFE-1,Seed Fund LP,2024-03-01,500000,,10000000,20,post-money SAFE",
+        ]);
+        expect(lines[at + 4]).toMatch(/^Ledger: 10 transactions; newest hash [0-9a-f]{64}$/);
+        // Before any was issued there is no such section.
+        const early = (await w.ok("exportCapTable", { asOf: "2023-12-31" })).csv;
+        expect(early).not.toContain("SAFEs and convertible notes");
+    });
+
     it("exports CSV that a spreadsheet can't turn into a formula", async () => {
         const w = world();
         const [a] = await holders(w, '=HYPERLINK("http://x.example","click")');
