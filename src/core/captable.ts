@@ -248,6 +248,8 @@ export interface VestingView {
     unvested: number;
     /** Awards only: vested and not yet exercised. */
     exercisable: number | null;
+    /** Options only: what exercising them costs, exercisable x exercise price, exactly. */
+    exerciseCost: string | null;
     /** Shares held that are still unvested: early-exercised shares, or restricted shares. */
     unvestedShares: number;
     /** The date vesting stopped (termination), or null while it continues. */
@@ -263,11 +265,14 @@ export function grantVesting(g: GrantSecurity, s: LedgerState, on: string): Vest
     const unvestedShares = g.earlyExercise
         ? Math.max(0, Math.min(held, g.exercised - g.repurchased - vested))
         : 0;
+    const exercisable = vestedUnexercised(g, on);
+    const price = parseDecimal(g.exercisePrice, 30) as Ratio;
     return {
         quantity: g.quantity,
         vested,
         unvested: Math.max(0, g.quantity - g.cancelled - g.expired - g.repurchased - vested),
-        exercisable: vestedUnexercised(g, on),
+        exercisable,
+        exerciseCost: g.grantType === "RSU" ? null : price.mul(int(exercisable)).toString(),
         unvestedShares,
         vestingEnded: g.vestingEnded !== null && g.vestingEnded <= on ? g.vestingEnded : null,
     };
@@ -282,6 +287,7 @@ export function shareVesting(sec: ShareSecurity, on: string): VestingView {
         vested,
         unvested: left,
         exercisable: null,
+        exerciseCost: null,
         unvestedShares: Math.min(sec.outstanding, left),
         vestingEnded: sec.vestingEnded !== null && sec.vestingEnded <= on ? sec.vestingEnded : null,
     };

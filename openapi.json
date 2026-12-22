@@ -5434,6 +5434,11 @@
                                 "type": "integer",
                                 "nullable": true
                             },
+                            "exerciseCost": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Options: vested and unexercised x exercise price"
+                            },
                             "unvestedShares": {
                                 "type": "integer"
                             },
@@ -5448,6 +5453,7 @@
                             "vested",
                             "unvested",
                             "exercisable",
+                            "exerciseCost",
                             "unvestedShares",
                             "vestingEnded"
                         ],

@@ -32,6 +32,10 @@ const VESTING_VIEW = obj({
     vested: int,
     unvested: int,
     exercisable: nullable(int),
+    exerciseCost: {
+        ...nullable(str),
+        description: "Options: vested and unexercised x exercise price",
+    },
     unvestedShares: int,
     vestingEnded: nullable(date),
 });
