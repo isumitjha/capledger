@@ -4,6 +4,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- The round modeller takes the option pool increase as a number of shares (`poolIncrease`, `--pool-increase`), as term sheets often give it, instead of a target percentage. Examples 1 and 2 from Appendix II of YC's post-money SAFE user guide are test fixtures, with the guide's own rounding of prices shown where it differs.
+
 ## [0.1.0]
 
 ### Added

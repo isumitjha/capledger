@@ -200,6 +200,7 @@ export function modelRound(ctx: Ctx, _v: Viewer, p: P) {
             preMoney: ratio(p.preMoney, "preMoney"),
             newMoney: ratio(p.newMoney, "newMoney"),
             poolTarget: target,
+            poolIncrease: p.poolIncrease === undefined ? null : Number(p.poolIncrease),
             poolTiming: (p.poolTiming ?? "before") as "before" | "after",
             pool: p.pool === undefined ? null : String(p.pool),
             intoClass: p.intoClass === undefined ? null : String(p.intoClass),

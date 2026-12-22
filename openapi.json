@@ -3612,6 +3612,17 @@
                         }
                     },
                     {
+                        "name": "poolIncrease",
+                        "in": "query",
+                        "required": false,
+                        "description": "New pool shares, as the term sheet gives them (instead of a pool target)",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 1000000000000,
+                            "minimum": 0
+                        }
+                    },
+                    {
                         "name": "poolTiming",
                         "in": "query",
                         "required": false,

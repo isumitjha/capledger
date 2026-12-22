@@ -548,3 +548,224 @@ describe("conversion calculator (hand-computed)", () => {
         expect((await w.ok("listTransactions")).total).toBe(before);
     });
 });
+
+/**
+ * The cap table before the round in Appendix II of YC's post-money SAFE user guide: founders
+ * 9,250,000, options outstanding 300,000, promised options 350,000 and 100,000 still available,
+ * 10,000,000 fully diluted. Promised options are recorded here as grants, which count the same.
+ */
+async function ycCompany(w: World) {
+    const id = async (name: string) => (await w.ok("createHolder", { name })).holder.id as number;
+    const founders = await id("Founders");
+    const options = await id("Options outstanding");
+    const promised = await id("Promised options");
+    const a = await id("Investor A");
+    const b = await id("Investor B");
+    await w.ok("createClass", {
+        date: "2023-01-01",
+        name: "Common",
+        kind: "common",
+        authorized: 30_000_000,
+        class: "common",
+    });
+    await w.ok("issueShares", {
+        date: "2023-01-01",
+        holder: founders,
+        class: "common",
+        quantity: 9_250_000,
+        pricePerShare: "0.0001",
+    });
+    await w.ok("createPool", {
+        date: "2023-01-01",
+        name: "Plan",
+        class: "common",
+        size: 750_000,
+        pool: "plan",
+    });
+    for (const [holder, quantity] of [
+        [options, 300_000],
+        [promised, 350_000],
+    ] as const)
+        await w.ok("grantAward", {
+            date: "2023-06-01",
+            holder,
+            pool: "plan",
+            quantity,
+            type: "NSO",
+            exercisePrice: "0.10",
+        });
+    return { a, b };
+}
+
+const afterPcts = (m: { rows: { name: string; afterPct: string }[] }) =>
+    Object.fromEntries(m.rows.map((r) => [r.name, r.afterPct]));
+
+describe("YC post-money SAFE user guide, Appendix II, with the pool increase the term sheet gives", () => {
+    it("Example 1, question 2: two post-money SAFEs and a $5M Series A at $15M pre-money", async () => {
+        const w = world();
+        const { a, b } = await ycCompany(w);
+        await safe(w, a, { principal: "200000", cap: "4000000" });
+        await safe(w, b, { principal: "800000", cap: "8000000" });
+        // C = 10,000,000 / (1 - 5% - 10%) = 11,764,705.88: 588,235 and 1,176,470 shares at $0.34
+        // and $0.68. Price = 15M / (11,764,705.88 + 1,695,000) = 1.11443... -> $1.1144, and
+        // 5M / 1.1144 = 4,486,719.3 -> 4,486,719 new shares. All as in the guide.
+        const m = await w.ok("modelRound", {
+            asOf: "2025-01-01",
+            preMoney: "15000000",
+            newMoney: "5000000",
+            poolIncrease: 1_695_000,
+        });
+        expect(m).toMatchObject({
+            pricePerShare: "1.1144",
+            poolTopUp: 1_695_000,
+            newMoneyShares: 4_486_719,
+            after: { fullyDiluted: 17_946_424, poolAvailable: 1_795_000, poolPct: "10.0019%" },
+        });
+        expect(m.conversions).toMatchObject([
+            { security: "SAFE-1", capPrice: "0.3400", basis: "cap", shares: 588_235 },
+            { security: "SAFE-2", capPrice: "0.6800", basis: "cap", shares: 1_176_470 },
+        ]);
+        // The guide's table, to two places: 51.54%, 1.67%, 1.95%, 3.28%, 10.00%. Investor B's
+        // 9.06% there includes its pro rata purchase, which is part of the new money here.
+        expect(afterPcts(m)).toEqual({
+            Founders: "51.5423%",
+            "Promised options": "1.9502%",
+            "Options outstanding": "1.6716%",
+            "Investor A": "3.2777%",
+            "Investor B": "6.5554%",
+            "Series A new money": "25.0006%",
+            "Available in Plan": "10.0019%",
+        });
+        expect(m.steps.join(" ")).toContain("as entered: 1,695,000 new pool shares");
+        expect(m.proposals[0]).toMatchObject({
+            op: "resizePool",
+            params: { pool: "plan", size: 2_445_000 },
+        });
+    });
+
+    it("Example 1, question 5: a round priced below one SAFE's Safe Price", async () => {
+        const w = world();
+        const { a, b } = await ycCompany(w);
+        await safe(w, a, { principal: "200000", cap: "4000000" });
+        await safe(w, b, { principal: "800000", cap: "8000000" });
+        // $2.2M at $8.8M pre-money with 1,573,000 new pool shares. Investor B converts at the
+        // round price: 800,000 / 0.6577 = 1,216,360.04 -> 1,216,360. Investor A's C is then
+        // (10,000,000 + 1,216,360) / 95% = 11,806,694.74, so 590,334.74 -> 590,334 shares.
+        // Price = 8.8M / 13,379,666.67 (solved exactly) = 0.65771... -> $0.6577; the guide's
+        // 8.8M / (11,806,694 + 1,573,000) gives the same. 2.2M / 0.6577 = 3,344,990.1 -> 3,344,990.
+        const m = await w.ok("modelRound", {
+            asOf: "2025-01-01",
+            preMoney: "8800000",
+            newMoney: "2200000",
+            poolIncrease: 1_573_000,
+            seriesName: "Series Seed",
+        });
+        expect(m).toMatchObject({
+            pricePerShare: "0.6577",
+            newMoneyShares: 3_344_990,
+            after: { fullyDiluted: 16_724_684, poolAvailable: 1_673_000 },
+        });
+        expect(m.conversions).toMatchObject([
+            { capPrice: "0.3387", basis: "cap", shares: 590_334 },
+            { capPrice: "0.6775", discountPrice: "0.6577", basis: "round", shares: 1_216_360 },
+        ]);
+        expect(afterPcts(m)).toMatchObject({
+            "Investor A": "3.5297%",
+            "Series Seed new money": "20.0003%",
+            "Available in Plan": "10.0031%",
+        });
+    });
+
+    it("Example 2: a pre-money and a post-money SAFE, where the guide rounds prices first", async () => {
+        const w = world();
+        const { a, b } = await ycCompany(w);
+        await safe(w, a, { principal: "200000", cap: "3800000", postMoney: false });
+        await safe(w, b, { principal: "800000", cap: "8000000" });
+        // Investor A's pre-money cap counts the pool increase: 200,000 x 11,700,000 / 3,800,000 =
+        // 615,789.47 -> 615,789 (a Safe Price of 0.324786...). The guide divides by that price
+        // rounded first, 200,000 / $0.3248 = 615,763.05, and so gets 615,763.
+        // Investor B: C = (10,000,000 + 615,789) / 90% = 11,795,321.11 -> 1,179,532.11 ->
+        // 1,179,532 (the guide's 615,763 gives 11,795,292 and 1,179,529).
+        // Price = 15M / 13,495,321.64 = 1.111496... -> $1.1114, rounded down; the guide rounds
+        // 15M / 13,495,292 = 1.111498... to the nearest, $1.1115, and 5M / 1.1115 = 4,498,425.55
+        // to the nearest, 4,498,426. Here: 5M / 1.1114 = 4,498,830.30 -> 4,498,830.
+        const m = await w.ok("modelRound", {
+            asOf: "2025-01-01",
+            preMoney: "15000000",
+            newMoney: "5000000",
+            poolIncrease: 1_700_000,
+        });
+        expect(m.conversions).toMatchObject([
+            { capBasis: "pre-money", capPrice: "0.3247", basis: "cap", shares: 615_789 },
+            { capBasis: "post-money", capPrice: "0.6782", basis: "cap", shares: 1_179_532 },
+        ]);
+        expect(m).toMatchObject({
+            pricePerShare: "1.1114",
+            poolTopUp: 1_700_000,
+            newMoneyShares: 4_498_830,
+            after: { fullyDiluted: 17_994_151, poolAvailable: 1_800_000, poolPct: "10.0032%" },
+        });
+        // With the guide's own capitalization entered, Investor B gets the guide's 1,179,529.
+        const entered = await w.ok("proposeConversion", {
+            security: "SAFE-2",
+            date: "2025-01-01",
+            roundPrice: "1.1115",
+            capitalization: 11_795_292,
+        });
+        expect(entered.conversion.shares).toBe(1_179_529);
+    });
+
+    it("refuses a pool target and a pool increase together, and an increase without a pool", async () => {
+        const w = world();
+        await ycCompany(w);
+        const both = await w.call(OPERATOR, "modelRound", {
+            preMoney: "15000000",
+            newMoney: "5000000",
+            poolTarget: "10",
+            poolIncrease: 1_000,
+        });
+        expect(both.status).toBe(400);
+        expect(both.data.error).toMatch(/not both/);
+        const none = world();
+        const founder = (await none.ok("createHolder", { name: "F" })).holder.id;
+        await none.ok("createClass", {
+            date: "2023-01-01",
+            name: "Common",
+            kind: "common",
+            authorized: 100,
+            class: "common",
+        });
+        await none.ok("issueShares", {
+            date: "2023-01-01",
+            holder: founder,
+            class: "common",
+            quantity: 100,
+            pricePerShare: "0",
+        });
+        const r = await none.call(OPERATOR, "modelRound", {
+            preMoney: "100",
+            newMoney: "10",
+            poolIncrease: 5,
+        });
+        expect(r.data.error).toContain("there is no option pool to top up");
+    });
+
+    it("adds a pool increase after the round without changing the price", async () => {
+        const w = world();
+        await ycCompany(w);
+        // Price = 8M / 10M = 0.80 and 2.5M new shares, as with no top-up; then 500,000 pool shares.
+        const m = await w.ok("modelRound", {
+            asOf: "2025-01-01",
+            preMoney: "8000000",
+            newMoney: "2000000",
+            poolIncrease: 500_000,
+            poolTiming: "after",
+        });
+        expect(m).toMatchObject({
+            pricePerShare: "0.8000",
+            newMoneyShares: 2_500_000,
+            poolTopUp: 500_000,
+            after: { fullyDiluted: 13_000_000, poolAvailable: 600_000, poolPct: "4.6153%" },
+        });
+    });
+});

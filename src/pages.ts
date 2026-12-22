@@ -699,6 +699,7 @@ export function modelPage(
             ${input("newMoney", "New money", query.newMoney)}
             ${input("asOf", "As of", query.asOf, "today when empty", "date")}
             ${input("poolTarget", "Pool target %", query.poolTarget, "of post-money; empty for no top-up")}
+            ${input("poolIncrease", "Pool increase", query.poolIncrease, "new pool shares, instead of a target", "number")}
             <div><label for="f-poolTiming">Pool top-up</label><select id="f-poolTiming" name="poolTiming">
                 <option value="before" ${query.poolTiming !== "after" ? new Html("selected") : ""}>before the round (in the pre-money)</option>
                 <option value="after" ${query.poolTiming === "after" ? new Html("selected") : ""}>after the round</option></select></div>
