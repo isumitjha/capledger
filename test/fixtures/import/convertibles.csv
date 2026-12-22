@@ -1,0 +1,4 @@
+Security ID,Investor Name,Email,Instrument,Issue Date,Investment Amount,Valuation Cap,Discount,MFN,Cap Type,Interest Rate,Maturity Date,Status
+SAFE-1,Bright Angel,angel@example.org,SAFE,08/01/2024,"$250,000.00","$12,000,000",20%,No,Post-money,,,Outstanding
+NOTE-1,"Friend, Old",friend@example.org,Convertible Note,02/01/2024,"$50,000",$6000000,15%,No,,5%,02/01/2026,Outstanding
+SAFE-0,Early Bird,bird@example.org,SAFE,01/15/2023,"$25,000",$5000000,,Yes,Post-money,,,Converted

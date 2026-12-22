@@ -1,0 +1,6 @@
+Certificate ID,Stakeholder Name,Stakeholder Email,Share Class,Quantity,Issue Date,Price Per Share,Status
+CS-1,Maya Founder,maya@example.com,Common,"5,000,000",01/10/2022,$0.0001,Outstanding
+CS-2,Leo Founder,leo@example.com,Common,"3,500,000",01/10/2022,$0.0001,Outstanding
+CS-3,Leo Founder,leo@example.com,Common,"500,000",01/10/2022,$0.0001,Repurchased
+CS-4,Jane Engineer,jane@example.com,Common,"12,000",04/02/2023,$0.05,Outstanding
+PS-1,Acorn Ventures,ops@acorn.example,Series Seed Preferred,"1,500,000",05/01/2023,$1.00,Outstanding

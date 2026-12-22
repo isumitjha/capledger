@@ -1,0 +1,3 @@
+Option ID,Stakeholder Name,Stakeholder Email,Equity Plan,Grant Type,Grant Date,Quantity Granted,Exercised,Cancelled,Expired,Outstanding,Exercise Price,Expiration Date,Vesting Start Date,Vesting Period Months,Cliff Months,Vesting Frequency,Vested
+ES-1,Jane Engineer,jane@example.com,2022 Stock Plan,ISO,03/01/2022,"100,000","12,000",0,0,"88,000",$0.05,02/28/2032,03/01/2022,48,12,Monthly,"81,250"
+ES-2,Raj Designer,raj@example.com,2022 Stock Plan,NSO,07/15/2023,"120,000",0,"20,000",0,"100,000",$0.25,07/14/2033,07/15/2023,48,12,Monthly,"57,500"

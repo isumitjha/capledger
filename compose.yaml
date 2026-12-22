@@ -1,0 +1,39 @@
+# Self-hosting capledger with Docker Compose.
+#
+# 1. Set CAPLEDGER_BASE_URL below to the address people will use.
+# 2. docker compose up -d, then create the first admin (it prints a password and a TOTP secret once):
+#      docker compose exec capledger node dist/bin.js create-user --email you@example.com --role admin --yes
+# 3. Back up with: docker compose exec capledger node dist/bin.js backup /data/backup-YYYY-MM-DD.db
+#    (a new file name each time; it never overwrites), then copy it and /data/documents off the
+#    machine, unless documents go to S3.
+#
+# Put a reverse proxy that serves HTTPS in front of port 8080.
+services:
+  capledger:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      CAPLEDGER_BASE_URL: https://equity.example.com
+      CAPLEDGER_TIME_ZONE: UTC
+      # The reverse proxy sets X-Forwarded-For; without this every visitor shares its address
+      # and its sign-in rate limits.
+      CAPLEDGER_TRUST_PROXY: "1"
+      # Documents in an S3-compatible bucket instead of /data/documents:
+      # CAPLEDGER_S3_BUCKET: cap-table-documents
+      # CAPLEDGER_S3_REGION: us-east-1
+      # CAPLEDGER_S3_ACCESS_KEY_ID_FILE: /run/secrets/s3-key-id
+      # CAPLEDGER_S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3-secret
+    volumes:
+      - capledger-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  capledger-data:
