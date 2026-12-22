@@ -181,14 +181,14 @@ function historyTable(sec: SecurityJson, links: boolean): Html {
     </table></div>`;
 }
 
-function vestingBlock(sec: SecurityJson): Html | string {
+function vestingBlock(sec: SecurityJson, currency: string): Html | string {
     if (sec.type === "convertible") return "";
     const v = sec.vested;
     const sched = sec.vesting;
     const status = v
         ? html`<p>Vested <strong>${n(v.vested)}</strong> of ${n(v.quantity)}; unvested ${n(v.unvested)}.
               ${v.vestingEnded ? html` Vesting ended on ${v.vestingEnded}.` : ""}
-              ${v.exercisable !== null ? html` Vested and not yet exercised: <strong>${n(v.exercisable)}</strong>.` : ""}
+              ${v.exercisable !== null ? html` Vested and not yet exercised: <strong>${n(v.exercisable)}</strong>${v.exerciseCost !== null && v.exercisable > 0 ? html`, which cost ${formatMoney(v.exerciseCost, currency)} to exercise` : ""}.` : ""}
               ${v.unvestedShares > 0 ? html` Shares held that are still unvested (subject to the company's repurchase right): ${n(v.unvestedShares)}.` : ""}</p>`
         : "";
     if (!sched)
@@ -240,7 +240,7 @@ export function mePage(c: Chrome, d: MyHoldings): string {
         ${d.securities.map(
             (
                 sec,
-            ) => html`<section class="card stack"><h2>${sec.id}</h2>${securitySummary(sec, d.company.currency)}${vestingBlock(sec)}
+            ) => html`<section class="card stack"><h2>${sec.id}</h2>${securitySummary(sec, d.company.currency)}${vestingBlock(sec, d.company.currency)}
                 <details><summary class="small">How this was calculated</summary>${historyTable(sec, false)}</details></section>`,
         )}
         ${d.documents.length ? html`<h2>Documents</h2><ul class="plain">${d.documents.map((doc) => html`<li><a href="/documents/${doc.id}/download">${doc.name}</a> <span class="muted small">${n(doc.size)} bytes</span></li>`)}</ul>` : ""}
@@ -376,7 +376,7 @@ export function holderPage(c: Chrome, d: HolderDetail, error: string | null): st
             (
                 sec,
             ) => html`<section class="card stack"><h2><a href="/admin/securities/${sec.id}${q({ asOf: d.asOf })}">${sec.id}</a></h2>
-                ${securitySummary(sec, c.currency)}${vestingBlock(sec)}${historyTable(sec, true)}</section>`,
+                ${securitySummary(sec, c.currency)}${vestingBlock(sec, c.currency)}${historyTable(sec, true)}</section>`,
         )}
         <h2>Portal sign-in</h2>
         ${d.users.length ? html`<p>${d.users.map((u) => html`${u.email}${u.disabled ? " (disabled)" : ""} `)} · <a href="/admin/users">manage</a></p>` : html`<p class="muted">No sign-in yet. ${isAdmin(c) ? html`<a href="/admin/users">Add one</a> to let them see their own holdings.` : ""}</p>`}
@@ -419,7 +419,7 @@ export function securityPage(c: Chrome, d: SecurityData): string {
         html`<h1>${sec.id} <span class="muted small">${sec.holderName}</span></h1>
         ${asOfForm(`/admin/securities/${sec.id}`, d.asOf)}
         ${securitySummary(sec, c.currency)}
-        ${vestingBlock(sec)}
+        ${vestingBlock(sec, c.currency)}
         <h2>Every transaction behind it</h2>
         ${historyTable(sec, true)}
         ${sec.type === "convertible" && sec.status === "outstanding" ? html`<p><a class="button" href="/admin/securities/${sec.id}/conversion">Calculate a conversion</a></p>` : ""}

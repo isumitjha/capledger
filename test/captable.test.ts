@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seed, type World, world } from "./helpers.ts";
+import { seed, staffBrowser, type World, world } from "./helpers.ts";
 
 async function holders(w: World, ...names: string[]) {
     const ids: number[] = [];
@@ -183,6 +183,47 @@ describe("cap table", () => {
             [7, -500_000, "transferred to CS-3"],
         ]);
         expect(detail.securities[0].outstanding).toBe(4_000_000);
+    });
+
+    it("works out exactly what exercising the vested options costs", async () => {
+        const w = world();
+        const { cy } = await seed(w);
+        await w.ok("grantAward", {
+            date: "2024-02-01",
+            holder: cy,
+            pool: "plan",
+            quantity: 4_800,
+            type: "NSO",
+            exercisePrice: "0.01234",
+            vestingMonths: 48,
+        });
+        await w.ok("grantAward", {
+            date: "2024-02-01",
+            holder: cy,
+            pool: "plan",
+            quantity: 1_000,
+            type: "RSU",
+        });
+        const vested = async (security: string, asOf: string) =>
+            (await w.ok("getSecurity", { security, asOf })).security.vested;
+        // OPT-2 vests 100 a month from 1 Feb 2024: 700 by 1 Sep 2024, x $0.01234 = $8.638.
+        expect(await vested("OPT-2", "2024-09-01")).toMatchObject({
+            exercisable: 700,
+            exerciseCost: "8.638",
+        });
+        // OPT-1: 12,000 at the cliff on 1 Feb 2025, x $0.10 = $1,200; less once some are exercised.
+        expect(await vested("OPT-1", "2025-02-01")).toMatchObject({ exerciseCost: "1200" });
+        await w.ok("exerciseAward", { security: "OPT-1", date: "2025-02-01", quantity: 11_999 });
+        expect(await vested("OPT-1", "2025-02-01")).toMatchObject({
+            exercisable: 1,
+            exerciseCost: "0.1",
+        });
+        // Before the cliff nothing can be exercised; RSUs have no exercise price.
+        expect(await vested("OPT-1", "2025-01-31")).toMatchObject({ exerciseCost: "0" });
+        expect(await vested("RSU-1", "2025-01-31")).toMatchObject({ exerciseCost: null });
+        const b = await staffBrowser(w, "viewer");
+        const page = await (await b.b.get("/admin/securities/OPT-2?asOf=2024-09-01")).text();
+        expect(page).toContain("which cost $8.638 to exercise");
     });
 
     it("exports outstanding SAFEs and notes with the cap table, as the page lists them", async () => {

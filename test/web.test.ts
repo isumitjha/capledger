@@ -242,6 +242,8 @@ describe("roles and the holder portal", () => {
         const page = (await (await b.get("/me?asOf=2025-06-01")).text()) as string;
         expect(page).toContain("OPT-1");
         expect(page).toContain("Vested <strong>16,000</strong> of 48,000");
+        // 16,000 vested and unexercised options at $0.10.
+        expect(page).toContain("which cost $1,600.00 to exercise");
         for (const other of [
             "Ada Founder",
             "Ben Founder",
@@ -254,6 +256,7 @@ describe("roles and the holder portal", () => {
             expect(page, other).not.toContain(other);
         const mine: Answer = await (await b.request("/api/me/holdings?asOf=2025-06-01")).json();
         expect(mine.securities.map((s: { id: string }) => s.id)).toEqual(["OPT-1"]);
+        expect(mine.securities[0].vested.exerciseCost).toBe("1600");
         expect(mine.ownership).toBeNull();
         expect(JSON.stringify(mine)).not.toMatch(/Ada|Ben|Seed Fund|SAFE-1|CS-1/);
         // Every staff route is closed to holders, through the API and the pages.
